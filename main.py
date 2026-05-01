@@ -1,32 +1,25 @@
-from pprint import pprint
 import csv
 import re
 
-# читаем адресную книгу в формате CSV в список contacts_list
+# читаем адресную книгу
 with open("phonebook_raw.csv", encoding="utf-8") as f:
     rows = csv.reader(f, delimiter=",")
     contacts_list = list(rows)
 
-pprint(contacts_list)
-
-# TODO 1: выполните пункты 1-3 ДЗ
-
-# Пункт 1: Нормализация ФИО (без регулярных выражений)
-for contact in contacts_list[1:]:  # пропускаем заголовок
-    # Объединяем первые три поля и разбиваем по пробелам
+# Пункт 1: Нормализация ФИО
+for contact in contacts_list[1:]:
     full_name = ' '.join(contact[:3]).split()
 
-    # Распределяем по полям lastname, firstname, surname
     contact[0] = full_name[0] if len(full_name) > 0 else ''
     contact[1] = full_name[1] if len(full_name) > 1 else ''
     contact[2] = full_name[2] if len(full_name) > 2 else ''
 
-# Пункт 2: Форматирование телефонов (с использованием регулярных выражений)
+# Пункт 2: Форматирование телефонов
 def format_phone(phone):
     if not phone:
         return ''
 
-    # Регулярное выражение для поиска номера
+    phone = phone.strip()
     phone_pattern = r'(\+7|8)?\s*\(?(\d{3})\)?\s*[\s-]?(\d{3})[\s-]?(\d{2})[\s-]?(\d{2})'
     match = re.search(phone_pattern, phone)
 
@@ -37,11 +30,10 @@ def format_phone(phone):
         part3 = match.group(5)
         formatted = f"+7({code}){part1}-{part2}-{part3}"
 
-        # Поиск добавочного номера
-        ext_pattern = r'доб\.?\s*(\d+)'
+        ext_pattern = r'(доб\.?|д\.|доб)\s*\.?\s*(\d+)'
         ext_match = re.search(ext_pattern, phone, re.IGNORECASE)
         if ext_match:
-            formatted += f" доб.{ext_match.group(1)}"
+            formatted += f" доб.{ext_match.group(2)}"
 
         return formatted
     return phone
@@ -49,27 +41,37 @@ def format_phone(phone):
 for contact in contacts_list[1:]:
     contact[5] = format_phone(contact[5])
 
-# Пункт 3: Объединение дубликатов (группировка по Фамилии и Имени)
+# Пункт 3: Объединение дубликатов (только по ФАМИЛИИ и ИМЕНИ, как в задании)
 unique_contacts = {}
 for contact in contacts_list[1:]:
-    key = (contact[0].lower(), contact[1].lower())  # группируем по ФИ
+    # Ключ только по фамилии и имени (отчество не учитываем)
+    key = (contact[0].lower(), contact[1].lower())
 
     if key not in unique_contacts:
-        unique_contacts[key] = contact
+        unique_contacts[key] = contact.copy()  # важно: создаем копию
     else:
-        # Объединяем поля с существующей записью
         existing = unique_contacts[key]
         for i in range(len(contact)):
+            # Если в новой записи есть данные, а в старой нет - добавляем
             if contact[i] and not existing[i]:
+                existing[i] = contact[i]
+            # Если в обеих есть, берем ту, где больше символов (более полная)
+            elif contact[i] and existing[i] and len(contact[i]) > len(existing[i]):
                 existing[i] = contact[i]
 
 # Собираем итоговый список с заголовком
 result_list = [contacts_list[0]] + list(unique_contacts.values())
 
-# TODO 2: сохраните получившиеся данные в другой файл
+# Проверяем результат
+print("\n=== Результат объединения ===")
+for contact in result_list[1:]:
+    print(f"{contact[0]} {contact[1]} {contact[2]} | Тел: {contact[5] or 'нет'} | Email: {contact[6] or 'нет'} | Должность: {contact[4] or 'нет'}")
+
+# Сохраняем результат
 with open("phonebook.csv", "w", encoding="utf-8", newline='') as f:
     datawriter = csv.writer(f, delimiter=',')
     datawriter.writerows(result_list)
 
-print("\nОбработка завершена. Результат сохранен в phonebook.csv")
-pprint(result_list)
+print(f"\nБыло записей: {len(contacts_list)-1}")
+print(f"Стало записей: {len(result_list)-1}")
+print(f"Объединено дублей: {len(contacts_list) - len(result_list)}")
